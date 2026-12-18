@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.10)
 project(firmware_update_lab LANGUAGES CXX)
 enable_testing()
-add_executable(update_tests cpp/tests/test.cpp)
+add_executable(update_tests cpp/test.cpp)
 target_include_directories(update_tests PRIVATE cpp/include)
 set_target_properties(update_tests PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED YES)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
