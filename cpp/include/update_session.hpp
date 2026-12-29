@@ -5,7 +5,8 @@
 namespace update {
 enum class State { Idle, Receiving, Verified, Ready, Failed };
 enum class Error { None, InvalidManifest, TooLarge, Downgrade, BadOffset, EmptyChunk,
-                   Overflow, NotComplete, VerificationFailed, NotReady, WrongState };
+                   Overflow, NotComplete, VerificationFailed, NotReady, WrongState,
+                   BootNotVerified };
 struct Manifest {
     std::uint32_t image_size;
     std::uint32_t version;
@@ -17,7 +18,6 @@ struct Result { State state; Error error; std::uint32_t received; };
 
 class Session {
 public:
-    // max_size is a hard upper bound; installed_version prevents downgrade admission.
     explicit Session(std::uint32_t max_size, std::uint32_t installed_version = 0)
         : max_(max_size), installed_(installed_version), received_(0),
           state_(State::Idle), manifest_() {}
@@ -61,6 +61,18 @@ public:
         return result(Error::None);
     }
 
+    // Call only after the platform confirms the newly flashed image booted and passed health checks.
+    // A failed boot confirmation leaves the previously installed version unchanged.
+    Result confirm_install(bool boot_verified) {
+        if (state_ != State::Ready) return result(Error::WrongState);
+        if (!boot_verified) return fail(Error::BootNotVerified);
+        installed_ = manifest_.version;
+        received_ = 0;
+        manifest_ = Manifest();
+        state_ = State::Idle;
+        return result(Error::None);
+    }
+
     // Explicitly abandon an incomplete/failed session. Does not change installed version.
     Result abort() {
         if (state_ == State::Ready) return result(Error::WrongState);
@@ -72,6 +84,7 @@ public:
 
     State state() const { return state_; }
     std::uint32_t received() const { return received_; }
+    std::uint32_t installed_version() const { return installed_; }
 
 private:
     Result result(Error error) const { Result r = {state_, error, received_}; return r; }
